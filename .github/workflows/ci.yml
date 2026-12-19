@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: node-server/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Node.js server dependencies
+        run: npm ci
+        working-directory: node-server
+
+      - name: Install Python test dependencies
+        run: pip install fastapi python-multipart pillow httpx uvicorn
+
+      - name: Geo maths unit tests
+        run: node tests/geo-math.test.cjs
+
+      - name: Frontend regression test (fake WebXR)
+        working-directory: tests
+        run: |
+          npm install --no-audit --no-fund
+          node frontend-bugs.test.cjs
+
+      - name: AI service tests (YOLO stubbed)
+        run: python tests/ai-service.test.py
+
+      - name: API and security tests
+        run: |
+          (cd node-server && PORT=3995 node server.js > ../server.log 2>&1 &)
+          python tests/e2e/ai_stub.py > ai.log 2>&1 &
+          for i in $(seq 1 50); do
+            curl -sf -o /dev/null http://127.0.0.1:3995/api/health && curl -sf -o /dev/null http://127.0.0.1:8001/health && break
+            sleep 0.2
+          done
+          cd tests/e2e && python api_test.py

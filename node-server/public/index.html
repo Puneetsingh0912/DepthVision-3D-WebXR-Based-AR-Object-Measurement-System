@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071426">
+<title>DepthVision — YOLO Multi-Object AR Depth</title>
+<link rel="stylesheet" href="style.css?v=2.4.1">
+<style>
+[hidden]{display:none!important}#arSelectorStage{position:relative;overflow:hidden}#yoloBoundingBoxes{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}.yolo-box{position:absolute;border:2px solid #20e3a2;box-sizing:border-box;border-radius:3px}.yolo-box-label{position:absolute;left:-2px;top:-23px;max-width:80vw;background:#20e3a2;color:#03130e;font-size:12px;font-weight:700;line-height:19px;padding:1px 5px;border-radius:3px;white-space:nowrap}.multi-depth-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}.multi-depth-row{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid #29435e;border-radius:10px;background:#0b1d31}.multi-depth-row strong{font-size:13px}.multi-depth-row span{font-size:22px;font-weight:800}.multi-depth-row small{font-size:11px;opacity:.8}.multi-depth-row span:empty:after{content:'—'}
+
+  .sqlite-session-history{display:grid;gap:10px;margin-top:10px}
+  .sqlite-session-item{padding:12px;border:1px solid #29435e;border-radius:10px;background:#0b1d31}
+  .sqlite-session-item summary{cursor:pointer;font-weight:700;overflow-wrap:anywhere}
+  .sqlite-session-item .sqlite-event-list{max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#06111f;border-radius:8px;font-size:11px}
+</style>
+
+<style>
+[hidden]{display:none!important}
+#yoloBoundingBoxes{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.yolo-box{position:absolute;border:2px solid #20e3a2;box-sizing:border-box;border-radius:3px}
+.yolo-box-label{position:absolute;left:-2px;top:-23px;max-width:82vw;background:#20e3a2;color:#03130e;font-size:12px;font-weight:800;line-height:19px;padding:1px 5px;border-radius:3px;white-space:nowrap}
+.multi-depth-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
+.multi-depth-row{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid #29435e;border-radius:10px;background:#0b1d31}
+.multi-depth-row strong{font-size:13px}.multi-depth-row span{font-size:22px;font-weight:800}.multi-depth-row small{font-size:11px;opacity:.8}
+.camera-overlay-toolbar{display:none}
+body.camera-live-fullscreen{overflow:hidden;height:100%;background:#000}
+body.camera-live-fullscreen .app{width:100%;max-width:none;margin:0;padding:0}
+body.camera-live-fullscreen .app>header,body.camera-live-fullscreen .app>section:not(:has(#arSelectorStage)),body.camera-live-fullscreen .app>footer{display:none!important}
+body.camera-live-fullscreen .app>section:has(#arSelectorStage){position:static;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+body.camera-live-fullscreen .app>section:has(#arSelectorStage)>h2,body.camera-live-fullscreen .app>section:has(#arSelectorStage)>p:first-of-type,body.camera-live-fullscreen .app>section:has(#arSelectorStage)>.actions,body.camera-live-fullscreen .app>section:has(#arSelectorStage)>p#aiStatus,body.camera-live-fullscreen .app>section:has(#arSelectorStage)>p#cameraStatus,body.camera-live-fullscreen .app>section:has(#arSelectorStage)>.selector-controls,body.camera-live-fullscreen .app>section:has(#arSelectorStage)>p#targetStatus{display:none!important}
+body.camera-live-fullscreen #arSelectorStage{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;aspect-ratio:auto!important;margin:0!important;border:0!important;border-radius:0!important;z-index:1;background:#000;overflow:hidden;touch-action:pan-x pan-y}
+body.camera-live-fullscreen #cameraPreview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+body.camera-live-fullscreen #yoloBoundingBoxes{position:absolute;inset:0;z-index:5}
+body.camera-live-fullscreen #targetMarker,body.camera-live-fullscreen #arSquare{display:none!important}
+body.camera-live-fullscreen .camera-hint{top:max(12px,env(safe-area-inset-top));bottom:auto;left:12px;z-index:9}
+body.camera-live-fullscreen .camera-overlay-toolbar{display:block;position:absolute;z-index:10;inset:0;pointer-events:none}
+.camera-overlay-topline{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 12px;border:1px solid #9be8ff66;border-radius:12px;background:#041323c9;backdrop-filter:blur(8px);font-size:12px}
+.camera-overlay-topline strong{color:#a9ffda;letter-spacing:.06em}.camera-overlay-consent{position:absolute;left:12px;right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 106px);display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 24px);padding:8px 10px;border-radius:10px;background:#041323d9;color:#fff;font-size:12px;pointer-events:auto}.camera-overlay-consent input{width:18px;height:18px;accent-color:#20e3a2}.camera-overlay-buttons{position:absolute;left:12px;right:12px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
+.camera-overlay-buttons button{min-height:42px;padding:10px 12px;font-size:13px;box-shadow:0 4px 20px #0006}.camera-overlay-diagnostics{position:absolute;left:12px;right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px);padding:8px 10px;border-radius:10px;background:#041323c9;color:#eaf5ff;font-size:12px;pointer-events:none}
+body.camera-live-fullscreen.landscape-mode .camera-overlay-consent{left:12px;right:auto;bottom:calc(12px + 48px);max-width:45vw}body.camera-live-fullscreen.landscape-mode .camera-overlay-buttons{left:auto;right:12px;top:50%;bottom:auto;transform:translateY(-50%);width:min(210px,32vw);flex-direction:column}
+body.camera-live-fullscreen.landscape-mode .camera-overlay-diagnostics{left:12px;right:auto;bottom:12px;max-width:45vw}
+body.camera-live-fullscreen.landscape-mode .camera-overlay-topline{max-width:58vw}
+#dvDiagnosticsPanel{position:relative;z-index:2}
+@media(orientation:landscape){.camera-overlay-topline{font-size:11px}.camera-overlay-buttons button{min-height:38px}}
+</style>
+
+</head>
+<body>
+<main class="app" id="appOverlay">
+<header>
+  <p class="eyebrow">MOBILE AR MEASUREMENT</p>
+  <h1>Object Geolocation Tester</h1>
+  <p class="sub">YOLO multi-object measurement: show every detected bounding box and estimate each box distance from live WebXR depth. No selector required.</p>
+  <section class="panel" id="singleFlowPanel"><h2>Start YOLO + AR depth</h2><p class="muted">Start camera first, enable the laptop YOLO consent below, then tap this button. AR depth will sample every detected bounding box continuously. No object selector or 10-second hold is used.</p><button id="startFullFlow" class="primary" type="button">Start YOLO + AR Depth</button><p id="fullFlowStatus" class="status" role="status" aria-live="polite">Ready. Start the camera, enable YOLO consent, then start AR depth.</p><div id="multiObjectDepthResults" class="multi-depth-list">Waiting for YOLO detections…</div></section>
+</header>
+
+<section class="panel">
+  <h2>1. Camera & YOLO bounding boxes</h2>
+  <p class="muted">Start camera preview. Laptop YOLO draws a box around each detected object. When AR depth is active, each box receives its own live distance estimate. No selector is used.</p>
+  <div class="camera-wrap" id="arSelectorStage">
+    <video id="cameraPreview" autoplay muted playsinline></video>
+    <div id="targetMarker" class="target-marker" hidden><span id="targetMarkerLabel">TARGET</span></div>
+    <div class="camera-hint" id="cameraHint">Camera preview not started</div>
+    <div class="camera-overlay-toolbar" id="cameraOverlayToolbar">
+      <div class="camera-overlay-topline"><strong>DEPTHVISION · LIVE</strong><span id="orientationStatus">Orientation: detecting…</span></div>
+      <label class="camera-overlay-consent"><input type="checkbox" id="cameraGpuConsent"> Send camera frames to my laptop for YOLO</label>
+      <div class="camera-overlay-buttons">
+        <button type="button" id="cameraStartFlowBtn" class="primary">Start YOLO + AR Depth</button>
+        <button type="button" id="cameraEndARBtn" class="ghost">End AR</button>
+        <button type="button" id="cameraExitFullscreenBtn" class="ghost">Exit full camera</button>
+      </div>
+      <div class="camera-overlay-diagnostics" id="cameraOverlayDiagnostics">Camera idle · YOLO waiting · AR depth idle</div>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="startCamera" class="secondary">Start camera preview</button>
+    <button id="selectCenter" class="ghost" hidden>Select center</button>
+    <button id="stopCamera" class="ghost" disabled>Stop camera</button>
+  </div>
+  <div class="actions ai-actions">
+    <button id="startAI" class="secondary" disabled>Start on-device AI detection</button>
+    <button id="stopAI" class="ghost" disabled>Stop AI detection</button>
+  </div>
+  <p id="aiStatus" class="status" role="status">AI detector not started. Start camera preview first.</p>
+  <p class="muted small">Privacy: detection runs in this browser. Camera frames are processed locally and never sent to your laptop server. The detector/model files may download from Google-hosted assets; only object labels, confidence, and normalized box coordinates are logged.</p>
+  <p id="cameraStatus" class="status" role="status">Camera not started.</p>
+  <div class="selector-controls panel" style="margin-top:12px;padding:12px" hidden>
+    <label for="selectorSize">Selector size: <strong id="selectorSizeLabel">22%</strong></label>
+    <input id="selectorSize" type="range" min="10" max="66" step="2" value="22" style="width:100%" aria-describedby="selectorModeStatus">
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="adaptiveSelector" type="checkbox"> Automatic adaptive selector</label>
+    <p id="selectorModeStatus" class="status small">Auto mode enabled. Moving the slider applies a manual override and pauses adaptation.</p>
+  </div>
+  <p id="targetStatus" class="status">Target not selected.</p>
+</section>
+
+<section class="panel">
+  <h2>2. Live per-object distance</h2>
+  <p class="muted">Start a depth-enabled WebXR AR session. The app samples a 5×5 grid inside each YOLO bounding box and displays the median of valid depth samples for each object. Values update continuously; boxes without usable depth show “Depth unavailable”.</p>
+  <div class="actions">
+    <button id="startAR" class="primary">Start YOLO + AR depth</button>
+    <button id="endAR" class="ghost" disabled>End AR</button>
+  </div>
+
+  <div class="measure-controls">
+    <div class="timer-wrap" hidden>
+      <div id="timer" class="timer">10.0 s</div>
+      <div class="meter"><div id="meterFill"></div></div>
+    </div>
+    <button id="holdMeasure" class="hold" disabled aria-describedby="holdHelp" hidden>Hold target for 10 seconds</button>
+    <p id="holdHelp" class="muted small" hidden>Single-target capture disabled in multi-object mode.</p>
+  </div>
+  <p id="arStatus" class="status" role="status">AR session not started.</p>
+  <div id="arSquare" class="ar-square" aria-hidden="true" hidden></div>
+  <p id="depthDebug" class="status small">Depth diagnostics not started.</p>
+  <p id="telemetryStatus" class="status small">Laptop terminal telemetry: connecting…</p>
+
+  <div class="metrics">
+    <div class="metric"><span>Latest square depth</span><strong id="depthValue">—</strong></div>
+    <div class="metric"><span>Valid frame samples</span><strong id="sampleCount">0</strong></div>
+    <div class="metric"><span>Capture state</span><strong id="measureState">Ready</strong></div>
+  </div>
+  <div class="result">
+    <p class="eyebrow">OBJECT DISTANCE RESULT</p>
+    <strong id="resultDistance" class="distance">—</strong>
+    <span id="resultQuality" class="muted">No measurement yet.</span>
+  </div>
+  <p class="note">Drag/tap the square over the object in the preview, then align the same object inside the square in the immersive AR view. WebXR depth coordinates are normalized view coordinates; the preview-to-AR mapping may differ by browser. Results are estimates, not survey-grade measurements.</p>
+</section>
+
+
+<section class="panel" id="gpuYoloPanel">
+  <h2>4. Laptop GPU YOLO detection (opt-in)</h2>
+  <p class="muted">When enabled, camera preview frames are sent over HTTPS to your laptop server for YOLO inference on its NVIDIA GPU. This is separate from on-device AI detection.</p>
+  <label style="display:flex;gap:10px;align-items:flex-start;margin:10px 0">
+    <input type="checkbox" id="gpuYoloConsent">
+    <span>I agree to send camera frames to my laptop for GPU detection.</span>
+  </label>
+  <div class="actions">
+    <button id="gpuYoloStart" class="secondary" type="button">Start Laptop GPU Detection</button>
+    <button id="gpuYoloStop" class="ghost" type="button" disabled>Stop GPU Detection</button>
+  </div>
+  <p id="gpuYoloStatus" class="status" role="status">GPU mode OFF. Camera frames are not being sent.</p>
+  <div id="gpuYoloResults" class="status small" aria-live="polite"></div>
+  <p class="muted small">Stop GPU detection to stop new uploads and clear stale GPU boxes. If a request stalls, it times out after 12 seconds. Detection boxes are an aiming aid; confirm the same object in the AR view before measuring distance.</p>
+</section>
+
+<section class="panel">
+  <h2>5. Compatibility</h2>
+  <ul>
+    <li>Use HTTPS (your Cloudflare Tunnel URL) and an updated compatible Android browser.</li>
+    <li>Camera preview and immersive AR are separate browser modes. Starting AR may take over the screen; that is normal WebXR behaviour.</li>
+    <li>Depth sensing is not available on every phone/browser. The page now requires WebXR depth sensing to start a measurement.</li>
+    <li>Square-to-depth coordinate mapping and motion thresholds depend on the browser/device; test against known distances.</li>
+    <li>The browser requires a user tap to start AR for security; a web page cannot reliably start immersive AR automatically just because camera preview starts.</li>
+  </ul>
+  <p id="supportStatus" class="status">Checking WebXR support…</p>
+</section>
+
+<section class="panel health-panel" id="healthDashboard">
+  <div class="health-head"><div><p class="eyebrow">LIVE TELEMETRY</p><h2>AR Depth Health Monitor</h2><p class="muted small">Live status from this phone's AR session. For laptop monitoring, open <code>/dashboard.html</code> through the same server.</p></div><span id="healthConnection" class="health-pill">Checking server…</span></div>
+  <div class="health-grid">
+    <div class="health-card"><span>AR session</span><strong id="hArStatus">Not started</strong></div>
+    <div class="health-card"><span>AR session elapsed</span><strong id="hSessionTime">00:00.0</strong></div>
+    <div class="health-card"><span>Capture elapsed / remaining</span><strong id="hCaptureTime">—</strong></div>
+    <div class="health-card"><span>AR session started at</span><strong id="hSessionStart">—</strong></div>
+    <div class="health-card"><span>XR frames</span><strong id="hFrames">0</strong></div>
+    <div class="health-card"><span>Frame rate</span><strong id="hFps">—</strong></div>
+    <div class="health-card"><span>Depth info</span><strong id="hDepthInfo">Waiting</strong></div>
+    <div class="health-card"><span>Valid depth samples</span><strong id="hValidSamples">0</strong></div>
+  </div>
+  <div class="health-table-wrap"><table class="health-table"><thead><tr><th>Last update</th><th>Frame time</th><th>Pose</th><th>Depth status</th><th>Sample count</th><th>Median</th></tr></thead><tbody id="healthFrameRows"><tr><td colspan="6">Waiting for AR frame telemetry…</td></tr></tbody></table></div>
+  <p class="muted small" id="healthLastError">Last diagnostic: none</p>
+</section>
+
+<section class="panel" id="sqliteHistoryPanel">
+  <h2>Saved sessions (SQLite)</h2>
+  <p class="muted">Sessions and raw telemetry events saved by the laptop Node.js server. Records remain available after the server restarts.</p>
+  <div class="actions"><button type="button" class="secondary" id="refreshSQLiteHistory">Refresh saved sessions</button></div>
+  <p id="sqliteHistoryStatus" class="status small" role="status" aria-live="polite">Checking SQLite session history…</p>
+  <div id="sqliteSessionHistory" class="sqlite-session-history"></div>
+</section>
+
+<section class="panel" id="diagnosticExportPanel"><h2>Diagnostic data export</h2><p class="muted">Har step ka timestamped diagnostic data laptop server par store hota hai. Neeche step select karke uska data JSONL ya CSV mein download karein.</p><div class="control-row"><label for="diagnosticStep">Step</label><select id="diagnosticStep"><option value="all">All steps</option><option value="camera">Camera</option><option value="ai">AI / YOLO detection</option><option value="ar">WebXR AR session</option><option value="depth">Depth frames / samples</option><option value="capture">Measurement capture / result</option><option value="flow">Single-button flow</option><option value="errors">Errors / failures / cancellations</option></select><label for="diagnosticFormat">Format</label><select id="diagnosticFormat"><option value="jsonl">JSONL</option><option value="csv">CSV</option></select><button type="button" id="downloadStepDiagnostics">Download selected step</button></div><p id="diagnosticDownloadStatus" class="status small" aria-live="polite">Choose a step and download its stored records.</p><p><a href="/api/telemetry/export?format=jsonl&amp;step=all" download>Download all JSONL</a> · <a href="/api/telemetry/export?format=csv&amp;step=all" download>Download all CSV</a></p><p class="small muted">Server folder: <code>logs/telemetry.jsonl</code> and <code>logs/telemetry.csv</code>. Logs contain diagnostic metadata, depth values, timings and errors—not camera images.</p></section>
+
+<footer>Camera frames stay on-device unless you explicitly enable Laptop GPU Detection consent. Measurement telemetry (depth numbers, timing, device/browser diagnostics and errors) is sent to your laptop server and saved in its local SQLite database.</footer>
+</main>
+<div id="arDomOverlay" class="ar-dom-overlay" hidden aria-live="polite">
+  <div id="arLiveBoxes" class="ar-live-boxes" aria-hidden="true"></div>
+  <div id="arDepthHint" class="ar-depth-hint" role="status" hidden></div>
+  <div id="arObjectPanel" class="ar-object-panel" hidden></div>
+  <div id="geoStatus" class="ar-geo-status">GPS waiting · Compass waiting</div>
+  <div class="ar-overlay-top"><strong>AR LIVE DEPTH</strong><span id="overlaySessionTime">Session 00:00.0</span><button id="overlayEndAR" class="ar-end-btn" type="button">End AR</button></div>
+  <div class="ar-overlay-square" id="overlaySquare" aria-hidden="true" hidden><span id="overlayTargetLabel">TARGET</span></div>
+  <div class="ar-hold-prompt" id="arHoldPrompt" hidden>
+    <strong id="overlayHoldTitle">Tap and hold the target</strong>
+    <span id="overlayHoldText">Touch anywhere on the target and keep holding for 10 seconds.</span>
+    <div class="overlay-countdown" id="overlayCountdown">10.0 s</div>
+    <div class="overlay-meter"><div id="overlayMeterFill"></div></div>
+  </div>
+  <div class="ar-overlay-bottom" id="overlayStatus">AR session active · waiting for target touch</div>
+</div>
+<script src="geo-math.js?v=2.4.1"></script>
+<script src="geo-sensors.js?v=2.4.1"></script>
+<script src="app.js?v=2.4.1"></script>
+<script type="module" src="ai-detector.js?v=2.4.1"></script>
+<script src="health-dashboard.js?v=2.4.1"></script>
+<script src="multi-gpu-yolo-client.js?v=2.4.1"></script>
+<script src="depthvision-diagnostics.js?v=2.4.1"></script>
+<script src="orientation-diagnostics.js?v=2.4.1"></script>
+<script>
+(() => {
+  const refreshHistory = document.getElementById('refreshSQLiteHistory');
+  if (refreshHistory) refreshHistory.addEventListener('click', () => {
+    if (typeof window.loadSQLiteSessionHistory === 'function') window.loadSQLiteSessionHistory();
+    else location.reload();
+  });
+  const button = document.getElementById('downloadStepDiagnostics');
+  if (!button) return;
+  button.addEventListener('click', async () => {
+    const step = document.getElementById('diagnosticStep').value;
+    const format = document.getElementById('diagnosticFormat').value;
+    const status = document.getElementById('diagnosticDownloadStatus');
+    status.textContent = 'Checking stored records…';
+    try {
+      const response = await fetch(`/api/telemetry/export?format=${encodeURIComponent(format)}&step=${encodeURIComponent(step)}`, { cache: 'no-store' });
+      if (!response.ok) {
+        let detail = 'No saved records for this step yet.';
+        try { const data = await response.json(); detail = data.error || detail; } catch (_) {}
+        status.textContent = detail;
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `depthvision-${step}-diagnostics.${format}`;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      status.textContent = `Download started: ${step} diagnostics (${format.toUpperCase()}).`;
+    } catch (error) {
+      status.textContent = `Download failed: ${error.message || error}. Check the laptop server/tunnel.`;
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DepthVision — live object geolocation dashboard</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=2.4.1">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--line:#e3e5e8;--txt:#1d2228;--mut:#66707a;--blue:#1f6fd1;--org:#e8790c;--grn:#1d9e75;--red:#c8372d;--amb:#b7791f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+header h1{font-size:18px;font-weight:600;margin:0 12px 0 0}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#eef1f4;color:var(--mut);font-size:12.5px;white-space:nowrap}
+.pill b{color:var(--txt);font-weight:600}.dot{width:8px;height:8px;border-radius:50%;background:#aab2ba}
+.dot.ok{background:var(--grn)}.dot.warn{background:var(--amb)}.dot.bad{background:var(--red)}
+main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);gap:16px;padding:16px 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.card h2{font-size:14px;font-weight:600;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+#map{height:460px;border-radius:8px;background:#e9edf1}
+.note{font-size:12px;color:var(--mut);margin:8px 0 0}
+#mapNote{color:var(--amb)}
+button{font:inherit;font-size:12.5px;padding:4px 10px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.metric{background:#f5f7f9;border-radius:8px;padding:10px 12px}.metric span{display:block;font-size:12px;color:var(--mut)}.metric b{font-size:18px;font-weight:600}
+#radar{width:100%;max-width:360px;display:block;margin:0 auto}
+.full{grid-column:1/-1}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;color:var(--mut);font-weight:600;background:#fafbfc}td.num{font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px}.tag.ok{background:#e1f5ee;color:#0f6e56}.tag.wait{background:#faeeda;color:#854f0b}
+#empty{padding:28px;text-align:center;color:var(--mut)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-top:8px;flex-wrap:wrap}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>DepthVision · live object geolocation</h1>
+  <span class="pill"><span class="dot" id="dPhone"></span>Phone <b id="pPhone">—</b></span>
+  <span class="pill"><span class="dot" id="dGps"></span>GPS <b id="pGps">—</b></span>
+  <span class="pill"><span class="dot" id="dNorth"></span>North <b id="pNorth">—</b></span>
+  <span class="pill"><span class="dot" id="dGrav"></span>Gravity check <b id="pGrav">—</b></span>
+  <span class="pill">Version <b id="pVer">—</b></span>
+</header>
+<main>
+  <section class="card">
+    <h2>Map · phone (reference) and objects <button id="fitBtn" type="button">Fit map</button></h2>
+    <div id="map" aria-label="Map of phone and detected objects"></div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>Phone GPS (dashed circle = GPS accuracy)</span><span><i style="background:var(--org)"></i>Object (± uncertainty in table)</span><span>Blue line = camera direction</span></div>
+    <p class="note" id="mapNote"></p>
+  </section>
+  <section class="card">
+    <h2>Radar · objects around the phone (North up)</h2>
+    <svg id="radar" viewBox="0 0 320 320" role="img" aria-label="Objects around the phone, north up"></svg>
+    <div class="metrics">
+      <div class="metric"><span>Phone latitude</span><b id="mLat">—</b></div>
+      <div class="metric"><span>Phone longitude</span><b id="mLon">—</b></div>
+      <div class="metric"><span>Camera heading</span><b id="mHead">—</b></div>
+      <div class="metric"><span>Objects with depth</span><b id="mObj">—</b></div>
+    </div>
+  </section>
+  <section class="card full">
+    <h2>Objects <span class="note" id="tableNote" style="margin:0"></span></h2>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Object</th><th>Actual distance</th><th>Ground distance</th><th>Height</th><th>Direction</th><th>Latitude</th><th>Longitude</th><th>± (m)</th><th>Status</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div id="empty">Waiting for the phone… Start the camera and “Start YOLO + AR Depth” on the phone.</div>
+    <p class="note">Actual distance = straight line from the phone camera. Direction is from true North (compass). Object latitude/longitude can only be as accurate as the phone GPS; distance and direction relative to the phone are much more accurate.</p>
+  </section>
+</main>
+<script src="vendor/leaflet/leaflet.js?v=2.4.1"></script>
+<script src="geo-math.js?v=2.4.1"></script>
+<script src="dashboard.js?v=2.4.1"></script>
+</body>
+</html>

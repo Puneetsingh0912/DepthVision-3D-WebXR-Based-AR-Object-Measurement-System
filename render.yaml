@@ -1,7 +1,0 @@
-services:
-  - type: web
-    name: depthvision-3d-api
-    runtime: node
-    buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /health

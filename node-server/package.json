@@ -1,0 +1,17 @@
+{
+  "name": "depthvision-yolo-multi-object",
+  "version": "2.4.1",
+  "private": true,
+  "description": "DepthVision YOLO multi-object bounding boxes and WebXR depth sensing server",
+  "scripts": {
+    "start": "node server.js",
+    "check-db": "node scripts/test-db.cjs",
+    "verify": "node scripts/verify-fix.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.11.1"
+  }
+}
